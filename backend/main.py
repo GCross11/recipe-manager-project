@@ -3,14 +3,19 @@ from fastapi.middleware.cors import CORSMiddleware
 from dotenv import load_dotenv
 import os
 
+# Import routes
+from routes import categories, recipes
+
 # Load environment variables
 load_dotenv()
 
 # Initialize FastAPI app
 app = FastAPI(
-    title="AI Dev Session Backend",
-    description="FastAPI backend for AI Dev Session project",
-    version="1.0.0"
+    title="Recipe Manager API",
+    description="FastAPI backend for Recipe Manager - manage recipes, ingredients, and categories",
+    version="1.0.0",
+    docs_url="/docs",
+    redoc_url="/redoc"
 )
 
 # Configure CORS
@@ -22,6 +27,11 @@ app.add_middleware(
     allow_headers=["*"],  # Allows all headers
 )
 
+# Include routers
+app.include_router(categories.router)
+app.include_router(recipes.router)
+
+
 @app.get("/health")
 async def health_check():
     """
@@ -32,15 +42,21 @@ async def health_check():
         "message": "API is running successfully"
     }
 
+
 @app.get("/")
 async def root():
     """
     Root endpoint with basic API information.
     """
     return {
-        "message": "Welcome to AI Dev Session API",
+        "message": "Welcome to Recipe Manager API",
         "docs": "/docs",
-        "health": "/health"
+        "redoc": "/redoc",
+        "health": "/health",
+        "endpoints": {
+            "categories": "/api/categories",
+            "recipes": "/api/recipes"
+        }
     }
 
 if __name__ == "__main__":

@@ -1,0 +1,15 @@
+{
+  "title": "Chocolate Chip Cookies",
+  "description": "Classic homemade chocolate chip cookies",
+  "instructions": "1. Preheat oven to 375°F\n2. Mix dry ingredients\n3. Cream butter and sugars\n4. Combine wet and dry ingredients\n5. Fold in chocolate chips\n6. Bake for 10-12 minutes",
+  "prep_time": 15,
+  "cook_time": 12,
+  "servings": 24,
+  "category_ids": [2],
+  "ingredients": [
+    {"name": "all-purpose flour", "amount": "2.25", "unit": "cups"},
+    {"name": "baking soda", "amount": "1", "unit": "teaspoon"},
+    {"name": "butter", "amount": "1", "unit": "cup"},
+    {"name": "chocolate chips", "amount": "2", "unit": "cups"}
+  ]
+}

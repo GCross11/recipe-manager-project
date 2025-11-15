@@ -14,6 +14,7 @@
 # Note: This file uses Docker Compose V2 syntax (docker compose, not docker-compose)
 
 services:
+
   # PostgreSQL Database
   db:
     image: postgres:15-alpine
