@@ -146,13 +146,18 @@ async def create_recipe(
         HTTPException: 500 if database error occurs
     """
     try:
-        # Validate category IDs
+        # Validate category IDs before creating recipe to fail fast
+        # This prevents creating orphaned recipes if categories don't exist
         if recipe.category_ids:
             categories = db.query(Category).filter(
                 Category.id.in_(recipe.category_ids)
             ).all()
 
+            # Ensure all requested categories exist
+            # Compare counts to detect missing categories efficiently
             if len(categories) != len(recipe.category_ids):
+                # Use set difference to identify which specific IDs are invalid
+                # This provides better error messages for the client
                 found_ids = {c.id for c in categories}
                 missing_ids = set(recipe.category_ids) - found_ids
                 raise HTTPException(
@@ -162,7 +167,8 @@ async def create_recipe(
         else:
             categories = []
 
-        # Create recipe
+        # Create the recipe record first
+        # Basic fields only - relationships are added separately
         db_recipe = Recipe(
             title=recipe.title,
             description=recipe.description,
@@ -172,25 +178,31 @@ async def create_recipe(
             servings=recipe.servings
         )
 
-        # Add categories
+        # Assign categories to recipe
+        # SQLAlchemy handles the many-to-many junction table automatically
         db_recipe.categories = categories
 
-        # Add to session to get ID
+        # Add recipe to session and flush to get auto-generated ID
+        # flush() persists the recipe but doesn't commit the transaction yet
+        # This allows us to use the recipe.id for ingredients while maintaining atomicity
         db.add(db_recipe)
-        db.flush()  # Flush to get the recipe ID
+        db.flush()  # Get the recipe ID without committing
 
-        # Create ingredients
+        # Create ingredient records linked to the new recipe
+        # Each ingredient needs the recipe_id which we just generated
         for ingredient_data in recipe.ingredients:
             db_ingredient = Ingredient(
-                recipe_id=db_recipe.id,
+                recipe_id=db_recipe.id,  # Use the ID from flush()
                 name=ingredient_data.name,
                 amount=ingredient_data.amount,
                 unit=ingredient_data.unit
             )
             db.add(db_ingredient)
 
-        # Commit transaction
+        # Commit the entire transaction atomically
+        # If any part fails, the rollback in except will undo everything
         db.commit()
+        # Refresh to load all relationships (categories, ingredients) for response
         db.refresh(db_recipe)
 
         return db_recipe
@@ -256,17 +268,23 @@ async def update_recipe(
                 detail=f"Recipe with id {id} not found"
             )
 
-        # Update basic fields
+        # Update basic fields (title, description, instructions, times, servings)
+        # model_dump() with exclude_unset=True only includes fields that were explicitly set
+        # This allows partial updates - only modify fields the client wants to change
+        # Exclude relationships (category_ids, ingredients) as they need special handling
         update_data = recipe.model_dump(exclude_unset=True, exclude={"category_ids", "ingredients"})
         for field, value in update_data.items():
             setattr(db_recipe, field, value)
 
-        # Update categories if provided
+        # Update categories if provided (None means not updating, [] means removing all)
+        # This replace-all approach simplifies the logic vs. add/remove individual categories
         if recipe.category_ids is not None:
+            # Validate all category IDs exist before updating
             categories = db.query(Category).filter(
                 Category.id.in_(recipe.category_ids)
             ).all()
 
+            # Ensure no invalid category IDs
             if len(categories) != len(recipe.category_ids):
                 found_ids = {c.id for c in categories}
                 missing_ids = set(recipe.category_ids) - found_ids
@@ -275,14 +293,20 @@ async def update_recipe(
                     detail=f"Categories with IDs {missing_ids} not found"
                 )
 
+            # Replace all categories at once
+            # SQLAlchemy handles removing old associations and creating new ones
             db_recipe.categories = categories
 
-        # Update ingredients if provided
+        # Update ingredients if provided (None means not updating, [] means removing all)
+        # Use replace-all strategy for simplicity
         if recipe.ingredients is not None:
-            # Delete existing ingredients
+            # Delete all existing ingredients for this recipe
+            # This is simpler than trying to match and update individual ingredients
+            # CASCADE delete is handled by database foreign key constraint
             db.query(Ingredient).filter(Ingredient.recipe_id == id).delete()
 
-            # Add new ingredients
+            # Add new ingredients from request
+            # Each ingredient is created fresh with the provided data
             for ingredient_data in recipe.ingredients:
                 db_ingredient = Ingredient(
                     recipe_id=id,

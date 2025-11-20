@@ -22,16 +22,19 @@ DB_USER = os.getenv("DB_USER", "recipe_user")
 DB_PASSWORD = os.getenv("DB_PASSWORD", "recipe_password")
 
 # Construct database URL
-DATABASE_URL = f"postgresql://{DB_USER}:{DB_PASSWORD}@{DB_HOST}:{DB_PORT}/{DB_NAME}"
+# Using postgresql+psycopg:// for psycopg3 (not psycopg2)
+DATABASE_URL = f"postgresql+psycopg://{DB_USER}:{DB_PASSWORD}@{DB_HOST}:{DB_PORT}/{DB_NAME}"
 
-# Create SQLAlchemy engine
-# echo=True logs all SQL statements (useful for debugging)
+# Create SQLAlchemy engine with optimized connection pooling
+# echo=True logs all SQL statements - useful for debugging, disable in production
 engine = create_engine(
     DATABASE_URL,
     echo=True,
-    pool_pre_ping=True,  # Verify connections before using them
-    pool_size=5,  # Number of connections to maintain
-    max_overflow=10  # Maximum overflow connections
+    pool_pre_ping=True,  # Test connection health before use - prevents stale connections
+    pool_size=5,  # Base pool size - maintains 5 persistent connections
+    max_overflow=10  # Allow up to 10 additional connections during traffic spikes (15 total)
+    # Note: Total connections = pool_size + max_overflow
+    # Tune these based on your database's max_connections setting
 )
 
 # Create SessionLocal class for database sessions

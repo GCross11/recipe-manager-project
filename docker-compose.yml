@@ -29,7 +29,7 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-recipe_user}"]
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-recipe_user} -d ${DB_NAME:-recipe_db}"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -72,6 +72,7 @@ services:
     environment:
       - NEXT_PUBLIC_API_URL=http://localhost:8000
       - NODE_ENV=${NODE_ENV:-development}
+      - WATCHPACK_POLLING=true  # Enable hot-reload in Docker
     ports:
       - "3000:3000"
     volumes:
@@ -79,8 +80,14 @@ services:
       - /app/node_modules
       - /app/.next
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
     command: npm run dev
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3000"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
 
 volumes:
   postgres_data:

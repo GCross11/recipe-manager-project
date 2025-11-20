@@ -107,6 +107,8 @@ Open your browser and visit:
 - Main page: http://localhost:3000
 
 
+
+
 You should see the Next.js application running.
 
 ## Step 3: Test Frontend-Backend Integration
